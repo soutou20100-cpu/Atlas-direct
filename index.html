@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ATLAS Direct">
+<meta name="theme-color" content="#14161a">
+<title>ATLAS Direct — or et bitcoin, 100 € fictifs</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f3ef,#0c0e11);--card:light-dark(#fff,#15191e);--ink:light-dark(#14161a,#ecebe6);--mut:light-dark(#5b616a,#9aa1ab);--line:light-dark(#e3e1da,#252a32);--soft:light-dark(#efede7,#1d2228);--gold:#b8891a;--btc:#e36d0a;--up:light-dark(#0f7a4a,#3ecf8e);--dn:light-dark(#c0322b,#ff6b5e);--warn:light-dark(#9a6200,#f2b84b);--btn:light-dark(#14161a,#ecebe6);--btnink:light-dark(#fff,#14161a)}
+*{box-sizing:border-box;min-width:0}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,system-ui,Inter,sans-serif;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+h1,h2,.num{font-variant-numeric:tabular-nums}.num{white-space:nowrap}
+.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;gap:10px;align-items:center;border-bottom:1px solid var(--line)}
+.top b{font-size:17px;display:block;line-height:1.15}.top small{color:var(--mut);font-size:12px;display:block}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--mut);flex:none}.dot.live{background:var(--up)}.dot.late{background:var(--warn)}.dot.off{background:var(--dn)}
+main{max-width:620px;margin:0 auto;padding:12px 16px}
+.banner{padding:9px 12px;border-radius:12px;background:var(--soft);font-size:13px;color:var(--mut);margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px}
+.card h2{font-size:18px;margin:0 0 10px;line-height:1.2}
+.lab{font-size:13px;color:var(--mut)}
+.row{display:flex;align-items:center;gap:10px}.sp{flex:1}
+.g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.tile{background:var(--soft);border-radius:12px;padding:10px 12px}
+.tile b{display:block;font-size:20px}
+.big{font-size:26px;font-weight:700}
+.up{color:var(--up)}.dn{color:var(--dn)}.mut{color:var(--mut)}.warn{color:var(--warn)}
+.btn{min-height:44px;border:0;border-radius:12px;padding:10px 16px;background:var(--btn);color:var(--btnink);font:inherit;font-weight:600;cursor:pointer;width:100%}
+.btn.ghost{background:var(--soft);color:var(--ink)}.btn:disabled{opacity:.45}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--soft);white-space:nowrap}
+.tag.live{background:color-mix(in srgb,var(--up) 16%,transparent);color:var(--up)}.tag.late{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}.tag.off{background:color-mix(in srgb,var(--dn) 15%,transparent);color:var(--dn)}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}th{font-size:12px;color:var(--mut);font-weight:600}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.li{display:flex;gap:10px;padding:6px 0;font-size:14px}.li>span{flex:none;width:22px;height:22px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-size:12px;font-weight:700}
+details summary{cursor:pointer;font-weight:600;padding:4px 0}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--btn);color:var(--btnink);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}#toast.on{opacity:1}
+</style>
+</head>
+<body>
+<header class="top"><span class="dot" id="dot"></span><div class="sp"><b>ATLAS Direct</b><small id="st">Chargement des relevés…</small></div><span class="tag" id="cap">100,00 €</span></header>
+<main>
+<div class="banner">100 % fictif : aucun compte, aucun courtier, aucun dépôt, aucune transaction. Les cotations sont réelles, relevées par un serveur gratuit toutes les 15 min ; l'argent ne l'est pas.</div>
+<div id="app"></div>
+</main>
+<div id="toast"></div>
+<script>
+'use strict';
+/* ---------- sources vérifiées le 9 déc. 2026 ---------- */
+const SRC={
+  xaus:{name:'xaus.com',spot:'https://xaus.com/api/v1/spot?compact=1',intra:s=>`https://xaus.com/api/v1/intraday?symbol=${s}&hours=48`,doc:'https://xaus.com/api',terms:'Gratuit, sans clé, usage raisonnable ; prix indicatifs (milieu de marché), mis en cache 60 s ; non négociables.'},
+  gapi:{name:'gold-api.com',url:s=>`https://api.gold-api.com/price/${s}`,doc:'https://gold-api.com/docs',terms:'Gratuit, sans clé pour le prix en temps réel, 6 requêtes/s max ; fourni « tel quel ».'}
+};
+const POLL=60e3,Q=15*60e3,DAY=864e5,OBS_DAYS=7,LIVE_S=180,LATE_S=1800,KEY='atlas-direct-v1';
+const $=s=>document.querySelector(s);
+const fmt=(v,d=2)=>Number.isFinite(v)?v.toLocaleString('fr-FR',{minimumFractionDigits:d,maximumFractionDigits:d}):'—';
+const eur=v=>Number.isFinite(v)?fmt(v)+' €':'—',usd=(v,d=2)=>Number.isFinite(v)?fmt(v,d)+' $':'—';
+const pc=(v,d=2)=>Number.isFinite(v)?(v>0?'+':v<0?'−':'')+fmt(Math.abs(v)*100,d)+' %':'—';
+const cl=v=>!Number.isFinite(v)?'mut':v>1e-12?'up':v<-1e-12?'dn':'';
+const TZ='Europe/Paris';
+const hm=t=>new Date(t).toLocaleTimeString('fr-FR',{timeZone:TZ,hour:'2-digit',minute:'2-digit'});
+const hms=t=>new Date(t).toLocaleTimeString('fr-FR',{timeZone:TZ});
+const dl=t=>new Date(t).toLocaleDateString('fr-FR',{timeZone:TZ,weekday:'short',day:'numeric',month:'short'});
+const ago=s=>!Number.isFinite(s)?'—':(s=Math.max(0,s),s<90?Math.round(s)+' s':s<5400?Math.round(s/60)+' min':s<172800?fmt(s/3600,1)+' h':fmt(s/86400,1)+' j');
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),2600)}
+/* heure de Paris → instant UTC */
+function parisParts(t){const p={};new Intl.DateTimeFormat('en-GB',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(t)).forEach(x=>p[x.type]=x.value);return{y:+p.year,m:+p.month,d:+p.day,h:+p.hour,mi:+p.minute}}
+function parisAt(y,m,d,h){let g=Date.UTC(y,m-1,d,h);for(let i=0;i<3;i++){const p=parisParts(g),diff=Date.UTC(p.y,p.m-1,p.d,p.h,p.mi)-Date.UTC(y,m-1,d,h);g-=diff}return g}
+/* ---------- état ---------- */
+let S={v:1,c:{},last:null,obs:null,runs:[]},loaded=false,loadErr=null,phone=null;
+const num=v=>typeof v==='number'?v:typeof v==='string'&&v.trim()!==''?Number(v):NaN;
+async function getJ(u,opt){const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),12000);try{const r=await fetch(u,{cache:'no-store',signal:ctl.signal,...(opt||{})});if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(to)}}
+/* relevés faits par le serveur (GitHub Actions), publiés avec la page */
+/* GitHub Pages ne republie pas les commits du robot : les relevés sont lus directement dans le dépôt (raw.githubusercontent.com) */
+function dataUrls(){const m=location.hostname.match(/^([^.]+)\.github\.io$/),repo=location.pathname.split('/').filter(Boolean)[0];const u=[];if(m&&repo)u.push(`https://raw.githubusercontent.com/${m[1]}/${repo}/main/data/state.json`);u.push('data/state.json');return u}
+async function loadServer(){let j=null,err=null;for(const u of dataUrls()){try{j=await getJ(u+'?t='+Date.now());break}catch(e){err=e}}try{if(!j)throw err||new Error('réseau');if(j&&j.v===1&&j.c){S=j;loaded=true;loadErr=null}else loadErr='fichier de relevés invalide'}catch(e){loadErr=e.message==='HTTP 404'?'aucun relevé publié pour l\'instant':'relevés du serveur inaccessibles ('+(e.message||'réseau')+')'}render()}
+/* cours instantané lu par ce téléphone, seulement quand la page est ouverte (non enregistré) */
+async function loadPhone(){try{const j=await getJ(SRC.xaus.spot),p=num(j.spot_usd_oz??(j.xau&&j.xau.price)),t=Date.parse(j.price_as_of),b=num(j.btc_usd),tb=Date.parse(j.updated_at);phone={at:Date.now(),x:Number.isFinite(p)&&Number.isFinite(t)?{p,t}:null,b:Number.isFinite(b)&&Number.isFinite(tb)?{p:b,t:tb}:null}}catch(e){phone={at:Date.now(),err:e.message||'inaccessible'}}render()}
+const age=x=>x?(Date.now()-x.t)/1e3:Infinity,recAge=()=>S.updated?(Date.now()-S.updated)/1e3:Infinity,qAge=x=>x&&S.last?(S.last.at-x.t)/1e3:Infinity;
+const status=x=>!x?'off':x.stale?'late':qAge(x)<=LIVE_S&&recAge()<=2400?'live':recAge()<=3*3600?'late':'off';
+const stTxt={live:'Relevé récent',late:'Relevé ancien',off:'Pas de relevé récent'};
+const val=(k,px,bx,p0)=>k==='OR'?100*px/p0.xau:k==='BTC'?100*bx/p0.btc:k==='MIX'?50*px/p0.xau+50*bx/p0.btc:100;
+const PF=[['OR','100 % or','var(--gold)'],['BTC','100 % bitcoin','var(--btc)'],['MIX','50 % or + 50 % bitcoin','var(--ink)'],['CASH','Témoin : liquidités','var(--mut)']];
+/* dernière cotation enregistrée au plus tard à l'instant t (sur 15 min maximum) */
+function closeAt(sym,t,back=2){for(let k=Math.floor((t-1)/Q)*Q,i=0;i<back;i++,k-=Q){const b=S.c[k]&&S.c[k][sym];if(b&&b.t1<=t)return{p:b.c,t:b.t1,org:b.org}}return null}
+function series(sym,t0,t1){const out=[];for(let k=Math.floor(t0/Q)*Q;k<=t1;k+=Q){const b=S.c[k]&&S.c[k][sym];out.push({k,v:b?b.c:NaN,org:b?b.org:null})}return out}
+function reports(){const o=S.obs;if(!o)return[];const out=[],p=parisParts(o.t0);let prev=null;
+  for(let i=0;i<=OBS_DAYS;i++){const dd=new Date(Date.UTC(p.y,p.m-1,p.d+i)),t=parisAt(dd.getUTCFullYear(),dd.getUTCMonth()+1,dd.getUTCDate(),19);if(t<=o.t0)continue;if(t>o.t0+OBS_DAYS*DAY||t>Date.now())break;
+    let x=closeAt('xau',t);const b=closeAt('btc',t);if(!x&&goldClosed(t)){x=closeAt('xau',t,4*96);if(x)x.closed=true}const r={t,x,b};if(x&&b)r.v=Object.fromEntries(PF.map(([k])=>[k,val(k,x.p,b.p,o.p0)]));r.dx=x&&prev&&prev.x?x.p/prev.x.p-1:null;r.db=b&&prev&&prev.b?b.p/prev.b.p-1:null;out.push(r);prev=r}return out}
+function goldClosed(t){const p={};new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',hour:'2-digit',hourCycle:'h23'}).formatToParts(new Date(t)).forEach(x=>p[x.type]=x.value);const h=+p.hour;return p.weekday==='Sat'||(p.weekday==='Fri'&&h>=17)||(p.weekday==='Sun'&&h<18)}
+function mdd(v){let pk=-Infinity,m=0;for(const x of v){if(!Number.isFinite(x))continue;if(x>pk)pk=x;m=Math.max(m,(pk-x)/pk)}return m}
+/* ---------- graphiques ---------- */
+function chart(sets,opt){const W=360,H=opt.h||170,L=40,R=8,T=8,B=20,all=sets.flatMap(s=>s.v.filter(Number.isFinite));if(!all.length)return'<p class="lab">Pas encore de cotation enregistrée sur cette période.</p>';
+  let mx=Math.max(...all),mn=Math.min(...all);if(opt.base){mx=Math.max(mx,opt.base);mn=Math.min(mn,opt.base)}const pad=Math.max((mx-mn)*.08,mx*1e-4);mx+=pad;mn-=pad;const n=Math.max(...sets.map(s=>s.v.length)),x=i=>L+i*(W-L-R)/Math.max(1,n-1),y=q=>T+(mx-q)/(mx-mn)*(H-T-B);
+  let g='';for(let k=0;k<=3;k++){const q=mn+(mx-mn)*k/3;g+=`<line x1="${L}" x2="${W-R}" y1="${y(q).toFixed(1)}" y2="${y(q).toFixed(1)}" stroke="var(--line)"/><text x="${L-4}" y="${(y(q)+3).toFixed(1)}" text-anchor="end" font-size="9" fill="var(--mut)">${fmt(q,opt.dec??0)}</text>`}
+  (opt.labels||[]).forEach(([i,t])=>g+=`<text x="${x(i).toFixed(1)}" y="${H-5}" text-anchor="middle" font-size="9" fill="var(--mut)">${t}</text>`);
+  sets.forEach(s=>{let d='',pen=false;s.v.forEach((q,i)=>{if(Number.isFinite(q)){d+=(pen?'L':'M')+x(i).toFixed(1)+' '+y(q).toFixed(1);pen=true}else pen=false});g+=`<path d="${d}" fill="none" stroke="${s.c}" stroke-width="${s.w||2}" ${s.dash?'stroke-dasharray="4 4"':''} stroke-linejoin="round"/>`;
+    s.v.forEach((q,i)=>{if(Number.isFinite(q)&&!Number.isFinite(s.v[i-1])&&!Number.isFinite(s.v[i+1]))g+=`<circle cx="${x(i).toFixed(1)}" cy="${y(q).toFixed(1)}" r="2" fill="${s.c}"/>`})});
+  return`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${opt.aria}" style="display:block">${g}</svg>`}
+function dayLabels(t0,n){const out=[];for(let i=0;i<n;i++){const t=t0+i*Q,p=parisParts(t);if(p.h===0&&p.mi===0)out.push([i,dl(t).replace(/\.$/,'')])}return out.filter((_,j,a)=>a.length<=8||j%Math.ceil(a.length/7)===0)}
+/* ---------- affichage ---------- */
+function quoteTile(name,sym,x,g2,col){const s=status(x),d=x&&g2?x.p/g2.p-1:null;
+  return`<div class="card"><div class="row"><b style="color:${col}">${name}</b><span class="sp"></span><span class="tag ${s}">${stTxt[s]}</span></div>
+  <div class="big num" style="margin-top:4px">${x?usd(x.p,sym==='xau'?2:0):'—'}</div>
+  <div class="lab">${x?`Relevé par le serveur à ${hm(S.last.at)} (il y a ${ago(recAge())}) · source ${x.src}${x.backup?' (secours)':''} · cotation de ${hms(x.t)}, ${ago(qAge(x))} avant le relevé${x.stale?' · signalée ancienne par la source':''}`:'Aucune cotation reçue : rien n\'est affiché à la place.'}</div>
+  <div class="lab">${g2?`Contrôle ${g2.src} : ${usd(g2.p,sym==='xau'?2:0)} (${hms(g2.t)}) · écart <span class="${Math.abs(d)>.01?'warn':''}">${pc(d,2)}</span>`:'Contrôle gold-api.com : indisponible'}</div></div>`}
+function render(){const q=S.last,o=S.obs,app=$('#app');
+  const sx=q?status(q.xau):'off',sb=q?status(q.btc):'off',glob=sx==='live'&&sb==='live'?'live':sx==='off'&&sb==='off'?'off':'late';const ph=phone&&!phone.err?`<div class="card"><div class="lab">Cours instantané lu par ce téléphone (affiché seulement, non enregistré)</div><div class="num">Or ${phone.x?usd(phone.x.p)+' · '+hms(phone.x.t):'—'} · Bitcoin ${phone.b?usd(phone.b.p,0)+' · '+hms(phone.b.t):'—'}</div></div>`:'';
+  $('#dot').className='dot '+glob;$('#st').textContent=loadErr&&!loaded?loadErr:q?`${stTxt[glob]} · serveur : ${dl(q.at)} ${hm(q.at)} · toutes les 15 min`:'Chargement des relevés…';
+  let h=loadErr&&!loaded?`<div class="card"><h2>Relevés indisponibles</h2><p class="lab" style="margin:0">${loadErr}. Si tu viens de tout installer, attends le premier relevé (jusqu'à 15–30 min).</p></div>`:'';
+  h+=(q?quoteTile('Or · XAU/USD','xau',q&&q.xau,q&&q.g2.XAU,'var(--gold)')+quoteTile('Bitcoin · BTC/USD','btc',q&&q.btc,q&&q.g2.BTC,'var(--btc)'):'')+ph;
+  if(q&&q.err.length)h+=`<div class="card"><h2>Problème de connexion</h2>${q.err.map(e=>`<div class="lab">· ${e}</div>`).join('')}<p class="lab" style="margin:6px 0 0">Aucun prix n'est inventé pour combler le manque. Le serveur réessaie tout seul au prochain relevé (15 min).</p></div>`;
+  if(!o){h+=`<div class="card"><h2>Observation sur 7 jours</h2><p style="margin:0">Elle démarre toute seule au premier relevé du serveur où l'or et le bitcoin ont tous les deux une cotation fraîche (le week-end, l'or ne cote pas : le départ attend lundi).</p></div>`;
+    const t1=Date.now(),t0=t1-DAY;h+=`<div class="card"><h2>Dernières 24 h enregistrées</h2>${chart([{v:series('xau',t0,t1).map(x=>x.v),c:'var(--gold)'}],{aria:'Or',dec:0,h:140})}${chart([{v:series('btc',t0,t1).map(x=>x.v),c:'var(--btc)'}],{aria:'Bitcoin',dec:0,h:140})}<p class="lab" style="margin:6px 0 0">Clôtures de 15 min. Les trous correspondent aux moments sans cotation : ils ne sont jamais comblés par des prix inventés.</p></div>`}
+  else{const end=o.t0+OBS_DAYS*DAY,done=Date.now()>=end,tNow=Math.min(Date.now(),end),px=done||!(q&&q.xau)?closeAt('xau',tNow,4*96):{p:q.xau.p,t:q.xau.t},bx=done||!(q&&q.btc)?closeAt('btc',tNow,4*96):{p:q.btc.p,t:q.btc.t},el=(tNow-o.t0)/DAY;
+    const cur=px&&bx?Object.fromEntries(PF.map(([k])=>[k,val(k,px.p,bx.p,o.p0)])):null;$('#cap').textContent=cur?eur(cur.MIX)+' (50/50)':'—';
+    h+=`<div class="card"><div class="lab">${done?'Observation terminée':'Jour '+Math.min(7,Math.floor(el)+1)+' / 7'} · depuis le ${dl(o.t0)} à ${hm(o.t0)}</div><h2 style="margin:2px 0 8px">${done?'Bilan à la fin des 7 jours':'Valeur actuelle des 100 € fictifs'}</h2>
+    <div class="g2">${PF.map(([k,t])=>`<div class="tile"><span class="lab">${t}</span><b class="num ${k==='CASH'?'':cl(cur&&cur[k]-100)}">${cur?eur(cur[k]):'—'}</b></div>`).join('')}</div>
+    <p class="lab" style="margin:8px 0 0">Prix d'entrée : or ${usd(o.p0.xau)} (${o.p0.xs}, ${hms(o.p0.xt)}) · bitcoin ${usd(o.p0.btc,0)} (${o.p0.bs}, ${hms(o.p0.bt)}). ${cur?'':'Valeur indisponible tant qu\'une cotation manque.'} Variations en dollars, sans conversion euro-dollar.${cur?` Valorisation : or coté à ${hm(px.t)} le ${dl(px.t)}, bitcoin à ${hm(bx.t)} le ${dl(bx.t)}${done?' (dernières cotations enregistrées avant la fin)':''}.`:''}</p></div>`;
+    const sx2=series('xau',o.t0,tNow),sb2=series('btc',o.t0,tNow),labels=dayLabels(Math.floor(o.t0/Q)*Q,sx2.length);
+    const pv=PF.map(([k,,c])=>({v:sx2.map((x,i)=>Number.isFinite(x.v)&&Number.isFinite(sb2[i].v)?val(k,x.v,sb2[i].v,o.p0):NaN),c,dash:k==='CASH',k}));
+    h+=`<div class="card"><h2>Les 4 portefeuilles, par tranches de 15 min</h2>${chart(pv,{base:100,labels,aria:'Portefeuilles fictifs',dec:1,h:190})}<div class="row" style="flex-wrap:wrap;gap:4px 12px;margin-top:6px">${PF.map(([,t,c])=>`<span class="lab"><i style="display:inline-block;width:10px;height:3px;background:${c};vertical-align:middle;margin-right:5px"></i>${t}</span>`).join('')}</div></div>`;
+    h+=`<div class="card"><h2>Or et bitcoin depuis le départ</h2>${chart([{v:sx2.map(x=>x.v),c:'var(--gold)'}],{labels,aria:'Or',dec:0,h:140})}${chart([{v:sb2.map(x=>x.v),c:'var(--btc)'}],{labels,aria:'Bitcoin',dec:0,h:140})}${coverage(sx2,sb2)}</div>`;
+    const R=reports();h+=`<div class="card"><h2>Rapports de 19 h</h2>${R.length?`<div class="scroll"><table><thead><tr><th>Jour</th><th>Or $</th><th>Var.</th><th>BTC $</th><th>Var.</th><th>50/50</th></tr></thead><tbody>${R.map(r=>`<tr><td>${dl(r.t)}</td><td class="num">${r.x?fmt(r.x.p,1)+(r.x.closed?' (fermé, cours du '+dl(r.x.t)+')':r.x.org==='src'?' ·':''):'<span class="mut">aucune</span>'}</td><td class="num ${cl(r.dx)}">${r.x&&r.x.closed?'—':pc(r.dx)}</td><td class="num">${r.b?fmt(r.b.p,0)+(r.b.org==='src'?' ·':''):'<span class="mut">aucune</span>'}</td><td class="num ${cl(r.db)}">${pc(r.db)}</td><td class="num">${r.v?eur(r.v.MIX):'—'}</td></tr>`).join('')}</tbody></table></div><p class="lab" style="margin:6px 0 0">Dernière cotation enregistrée entre 18 h 30 et 19 h. « aucune » : pas de relevé du serveur sur cette demi-heure (retard de GitHub) et rien de récupérable. « · » : valeur récupérée a posteriori auprès de la source.</p>`:'<p class="lab" style="margin:0">Le premier rapport apparaîtra après 19 h.</p>'}</div>`;
+    if(done)h+=bilan(o,end,cur,sx2,sb2,R);
+    h+=`<div class="card"><div class="g2"><button class="btn ghost" id="csv">Données (.csv)</button><button class="btn ghost" id="md">Rapport (.md)</button></div></div>`}
+  h+=infoCard();app.innerHTML=h;
+  const b=(id,f)=>{const e=$('#'+id);if(e)e.onclick=f};b('csv',()=>download('atlas-direct-cotations.csv',csv(),'text/csv'));b('md',()=>download('atlas-direct-rapport.md',report(),'text/markdown'))}
+function coverage(sx,sb){const c=a=>({live:a.filter(x=>x.org==='live').length,src:a.filter(x=>x.org==='src').length,n:a.length});const X=c(sx),B=c(sb);
+  return`<p class="lab" style="margin:6px 0 0">Tranches de 15 min couvertes — or : ${X.live} en direct, ${X.src} récupérées, ${X.n-X.live-X.src} sans cotation ; bitcoin : ${B.live} en direct, ${B.src} récupérées, ${B.n-B.live-B.src} sans cotation (sur ${X.n}). L'or ne cote pas le week-end.</p>`}
+function bilan(o,end,cur,sx,sb,R){const pv=k=>sx.map((x,i)=>Number.isFinite(x.v)&&Number.isFinite(sb[i].v)?val(k,x.v,sb[i].v,o.p0):NaN);
+  return`<div class="card"><h2>Bilan statistique final</h2><div class="scroll"><table><thead><tr><th>Mesure</th><th>Or</th><th>BTC</th><th>50/50</th><th>Liq.</th></tr></thead><tbody>
+  <tr><td>Valeur finale</td>${PF.map(([k])=>`<td class="num">${cur?eur(cur[k]):'—'}</td>`).join('')}</tr>
+  <tr><td>Variation</td>${PF.map(([k])=>`<td class="num ${cl(cur&&cur[k]-100)}">${cur?pc(cur[k]/100-1):'—'}</td>`).join('')}</tr>
+  <tr><td>Baisse max. depuis un sommet</td>${PF.map(([k])=>`<td class="num">${fmt(mdd(pv(k))*100,2)} %</td>`).join('')}</tr>
+  <tr><td>Plus bas observé</td>${PF.map(([k])=>{const v=pv(k).filter(Number.isFinite);return`<td class="num">${v.length?eur(Math.min(...v)):'—'}</td>`}).join('')}</tr>
+  <tr><td>Rapports de 19 h complets</td><td colspan="4" class="num">${R.filter(r=>r.v).length} / ${R.length}</td></tr>
+  </tbody></table></div><p class="lab" style="margin:8px 0 0">Mesures calculées uniquement sur les cotations réellement enregistrées. Si des relevés ont manqué (retards de GitHub, sources indisponibles), le bilan porte sur moins de points : la couverture est indiquée plus haut. Une semaine de marché ne permet pas de prévoir la suivante.</p></div>`}
+function infoCard(){const r=S.runs||[],ok=r.filter(x=>x.x!=null||x.b!=null).length;return`<div class="card"><h2>Comment ça marche</h2>
+  <div class="li"><span>1</span><div><b>Serveur gratuit</b> — un robot GitHub Actions relève les cotations toutes les 15 min, 24 h/24, même téléphone éteint, et les enregistre dans ton dépôt. Cette page ne fait qu'afficher ces relevés.</div></div>
+  <div class="li"><span>2</span><div><b>Sources</b> — xaus.com (principale, or et bitcoin ; prix indicatifs de milieu de marché, cache 60 s) et gold-api.com (contrôle et secours). Gratuites, sans clé. Leurs fournisseurs d'origine ne sont pas nommés.</div></div>
+  <div class="li"><span>3</span><div><b>Délai</b> — chaque cotation indique son heure. GitHub peut retarder ou sauter un relevé aux heures chargées : le trou reste visible, aucun prix n'est inventé. L'or manquant peut être récupéré auprès de xaus.com (points de 5 min), marqué « récupéré ».</div></div>
+  <div class="li"><span>4</span><div><b>100 € fictifs</b> — aucun compte financier, aucun courtier, aucun ordre. Variations en dollars, sans conversion euro-dollar.</div></div>
+  <div class="li"><span>5</span><div><b>Recommencer</b> — sur GitHub : Actions → « Observation ATLAS » → Run workflow → cocher « Recommencer ».</div></div>
+  ${r.length?`<details><summary>Journal du serveur (${ok} relevés réussis sur les ${r.length} derniers)</summary>${r.slice(0,20).map(l=>`<div class="lab">${dl(l.at)} ${hm(l.at)} · ${l.x!=null||l.b!=null?'reçu':'échec'}${l.err&&l.err.length?' · '+l.err.join(' ; '):''}</div>`).join('')}</details>`:''}</div>`}
+function csv(){const L=['debut_tranche_utc;actif;ouverture;haut;bas;cloture;nb_releves;origine'];Object.keys(S.c).map(Number).sort((a,b)=>a-b).forEach(k=>['xau','btc'].forEach(s=>{const b=S.c[k][s];if(b)L.push([new Date(k).toISOString(),s,b.o,b.h,b.l,b.c,b.n,b.org==='live'?'releve_direct':'recupere_source'].join(';'))}));return L.join('\n')}
+function report(){const o=S.obs,R=reports(),L=['ATLAS Direct — observation sur cotations réelles, 100 € fictifs','Aucun compte, aucun courtier, aucune transaction.',`Sources : xaus.com (principale), gold-api.com (contrôle). Départ : ${new Date(o.t0).toISOString()} · or ${o.p0.xau} $ · bitcoin ${o.p0.btc} $`,'','== Rapports de 19 h (heure de Paris)'];
+  R.forEach(r=>L.push(`${dl(r.t)} : or ${r.x?r.x.p+' $'+(r.x.org==='src'?' (récupéré)':''):'aucune cotation'} · bitcoin ${r.b?r.b.p+' $'+(r.b.org==='src'?' (récupéré)':''):'aucune cotation'}${r.v?' · '+PF.map(([k,t])=>t+' '+eur(r.v[k])).join(' · '):''}`));return L.join('\n')}
+function download(name,txt,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:type+';charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+/* ---------- boucle ---------- */
+function tick(){if(document.visibilityState!=='visible')return;loadServer();loadPhone()}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')tick()});
+addEventListener('pageshow',tick);
+render();tick();setInterval(tick,POLL);
+window.__atlas={S:()=>S,reports,closeAt,parisAt,series,mdd,val,csv};
+</script>
+</body>
+</html>
