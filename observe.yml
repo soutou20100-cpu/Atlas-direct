@@ -1,0 +1,41 @@
+name: Observation ATLAS (cotations réelles, 100 € fictifs)
+
+on:
+  schedule:
+    # toutes les 15 min, décalé de l'heure pile (moins de retards chez GitHub)
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+    inputs:
+      restart:
+        description: "Recommencer une nouvelle observation de 7 jours (efface l'actuelle)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: observation
+  cancel-in-progress: false
+
+jobs:
+  releve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Relever les cotations
+        env:
+          RESTART: ${{ github.event.inputs.restart }}
+        run: node observe.mjs
+      - name: Enregistrer dans le dépôt
+        run: |
+          git config user.name "atlas-observation"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          git diff --cached --quiet && exit 0
+          git commit -m "Relevé $(date -u +%Y-%m-%dT%H:%MZ)"
+          for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done
